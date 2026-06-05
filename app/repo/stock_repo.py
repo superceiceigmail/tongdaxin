@@ -8,7 +8,7 @@ from typing import Optional
 import pandas as pd
 
 
-NAME_FILE_PATTERN = re.compile(r"^a_share_codes_name_m\d+_(\d{8})_(\d{6})\.csv$")
+NAME_FILE_PATTERN = re.compile(r"^a_share_codes_name_m[0-9A-Za-z_-]+_(\d{8})_(\d{6})\.csv$")
 
 
 def _timestamp_key(file_path: Path) -> tuple[str, str]:
@@ -35,27 +35,42 @@ def find_latest_name_csv(data_dir: str | os.PathLike[str]) -> Optional[Path]:
 
 
 def load_stock_list(data_dir: str | os.PathLike[str]) -> tuple[pd.DataFrame, Optional[Path]]:
-    latest = find_latest_name_csv(data_dir)
-    if latest is None:
+    root = Path(data_dir)
+    if not root.exists():
         return pd.DataFrame(columns=["Code", "Name"]), None
 
-    df = pd.read_csv(latest, encoding="utf-8-sig")
+    candidates = [p for p in root.glob("a_share_codes_name_m*_*.csv") if p.is_file()]
+    if not candidates:
+        return pd.DataFrame(columns=["Code", "Name"]), None
 
-    # Normalize potential column variants.
-    col_map = {c.lower(): c for c in df.columns}
-    code_col = col_map.get("code")
-    name_col = col_map.get("name")
+    with_ts = [p for p in candidates if NAME_FILE_PATTERN.match(p.name)]
+    ordered = sorted(with_ts, key=_timestamp_key, reverse=True) if with_ts else sorted(
+        candidates, key=lambda p: p.stat().st_mtime, reverse=True
+    )
 
-    if code_col is None:
-        raise ValueError(f"Missing Code column in {latest}")
-    if name_col is None:
-        df["Name"] = ""
-        name_col = "Name"
+    for csv_path in ordered:
+        try:
+            df = pd.read_csv(csv_path, encoding="utf-8-sig")
+        except (pd.errors.EmptyDataError, pd.errors.ParserError):
+            continue
 
-    normalized = df[[code_col, name_col]].copy()
-    normalized.columns = ["Code", "Name"]
-    normalized["Code"] = normalized["Code"].astype(str)
-    normalized["Name"] = normalized["Name"].astype(str)
-    return normalized, latest
+        # Normalize potential column variants.
+        col_map = {c.lower(): c for c in df.columns}
+        code_col = col_map.get("code")
+        name_col = col_map.get("name")
+
+        if code_col is None:
+            continue
+        if name_col is None:
+            df["Name"] = ""
+            name_col = "Name"
+
+        normalized = df[[code_col, name_col]].copy()
+        normalized.columns = ["Code", "Name"]
+        normalized["Code"] = normalized["Code"].astype(str)
+        normalized["Name"] = normalized["Name"].astype(str)
+        return normalized, csv_path
+
+    return pd.DataFrame(columns=["Code", "Name"]), None
 
 

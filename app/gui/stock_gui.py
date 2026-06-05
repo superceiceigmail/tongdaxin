@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 from app.gui.kline_window import KLineWindow
-from app.integration.get_stock_list import fetch_and_save_stock_list
+from app.integration.get_stock_list import DEFAULT_MULTI_MARKETS, fetch_and_save_stock_list
 from app.repo.kline_repo import (
     load_front_adjusted_daily_kline_cached_incremental,
     prefetch_front_adjusted_daily_kline_for_all,
@@ -115,7 +115,12 @@ class StockListApp:
 
     def _refresh_stock_codes_before_bulk(self) -> list[str]:
         # Refresh symbol universe from API right before bulk jobs to avoid missing new listings.
-        fetch_and_save_stock_list(market="5", data_dir=self.data_dir, manage_connection=False)
+        fetch_and_save_stock_list(
+            market="5",
+            markets=DEFAULT_MULTI_MARKETS,
+            data_dir=self.data_dir,
+            manage_connection=False,
+        )
         latest_df, _source = load_stock_list(self.data_dir)
         if latest_df.empty:
             raise ValueError("Stock list refresh succeeded but no symbols were loaded.")
