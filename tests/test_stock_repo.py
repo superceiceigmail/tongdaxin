@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
-from stock_repo import load_stock_list
+from app.repo.stock_repo import load_stock_list
 
 
 def main() -> None:
-    data_dir = os.path.join(os.path.dirname(__file__), "data")
+    project_root = Path(__file__).resolve().parents[1]
+    data_dir = os.path.join(project_root, "data")
     df, source = load_stock_list(data_dir)
 
     assert source is not None, "No stock list CSV found under data/."
@@ -22,4 +24,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
 

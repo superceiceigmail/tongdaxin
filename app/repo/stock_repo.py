@@ -58,3 +58,4 @@ def load_stock_list(data_dir: str | os.PathLike[str]) -> tuple[pd.DataFrame, Opt
     normalized["Name"] = normalized["Name"].astype(str)
     return normalized, latest
 
+
